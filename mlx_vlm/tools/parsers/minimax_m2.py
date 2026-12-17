@@ -87,14 +87,16 @@ def _extract_types_from_schema(schema: Any) -> list[str]:
 
 
 def _convert_param_value_with_types(value: str, param_types: list[str]) -> Any:
-    if value.lower() == "null":
+    # The template writes a string as is, so only a string keeps its whitespace.
+    text = value.strip()
+    if text.lower() == "null":
         return None
 
     # Normalize types
     normalized_types = [t.lower() for t in param_types]
 
     # Try null first if it's in the list
-    if "null" in normalized_types and value.lower() in ("null", "none", "nil"):
+    if "null" in normalized_types and text.lower() in ("null", "none", "nil"):
         return None
 
     # Try each type in order of preference (most specific first, string as fallback)
@@ -121,17 +123,17 @@ def _convert_param_value_with_types(value: str, param_types: list[str]) -> Any:
             return value
         elif param_type in ["integer", "int"]:
             try:
-                return int(value)
+                return int(text)
             except (ValueError, TypeError):
                 continue
         elif param_type in ["number", "float"]:
             try:
-                val = float(value)
+                val = float(text)
                 return val if val != int(val) else int(val)
             except (ValueError, TypeError, OverflowError):
                 continue
         elif param_type in ["boolean", "bool"]:
-            lower_val = value.lower().strip()
+            lower_val = text.lower()
             if lower_val in ["true", "1", "yes", "on"]:
                 return True
             elif lower_val in ["false", "0", "no", "off"]:
@@ -139,15 +141,15 @@ def _convert_param_value_with_types(value: str, param_types: list[str]) -> Any:
             continue
         elif param_type in ["object", "array"]:
             try:
-                return json.loads(value)
+                return json.loads(text)
             except json.JSONDecodeError:
                 continue
 
     # Fallback: try JSON parse, then return as string
     try:
-        return json.loads(value)
+        return json.loads(text)
     except json.JSONDecodeError:
-        return value
+        return text
 
 
 def _get_param_types_from_config(param_name: str, param_config: dict) -> list[str]:
@@ -182,11 +184,7 @@ def parse_tool_call(text: str, tools: list | None = None):
             param_match = re.search(r"^([^>]+)>(.*)", match, re.DOTALL)
             if param_match:
                 param_name = _extract_name(param_match.group(1))
-                param_value = param_match.group(2).strip()
-                if param_value.startswith("\n"):
-                    param_value = param_value[1:]
-                if param_value.endswith("\n"):
-                    param_value = param_value[:-1]
+                param_value = param_match.group(2)
 
                 param_type = _get_param_types_from_config(param_name, param_config)
 

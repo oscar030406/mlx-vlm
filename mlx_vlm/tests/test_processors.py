@@ -3776,6 +3776,20 @@ def test_minimax_m2_preserves_string_on_numeric_overflow(value):
     assert json.loads(result.calls[0]["function"]["arguments"]) == {"radius": value}
 
 
+def test_minimax_m2_keeps_string_whitespace():
+    # The template writes a string between the tags as is.
+    text = (
+        '<minimax:tool_call><invoke name="get_weather">'
+        '<parameter name="city">  two  spaces\n</parameter>'
+        '<parameter name="days"> 3\n</parameter>'
+        "</invoke></minimax:tool_call>"
+    )
+
+    assert _parse("minimax_m2", text, WEATHER_TOOLS) == _call(
+        "get_weather", city="  two  spaces\n", days=3
+    )
+
+
 @pytest.mark.parametrize("name", PARSER_NAMES)
 def test_parser_selection(name):
     # Specific formats must outrank the generic JSON fallback.
