@@ -444,3 +444,32 @@ def test_token_limit_preserves_incomplete_stream_status():
         '<tool_call>{"name":"write_file","arguments":{"content":"unfinished'
     )
     assert state.finish([], incomplete=True) == []
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        (
+            '[TOOL_CALLS]add[ARGS]{"a": "[TOOL_CALLS]"}[TOOL_CALLS]get-time[ARGS]{}',
+            [("add", {"a": "[TOOL_CALLS]"}), ("get-time", {})],
+        ),
+        (
+            '[TOOL_CALLS]add[CALL_ID]123456789[ARGS]{"a": 1}'
+            '[TOOL_CALLS]mul[CALL_ID]abcDEF123[ARGS]{"b": 2}',
+            [("add", {"a": 1}), ("mul", {"b": 2})],
+        ),
+        ('[TOOL_CALLS]add[ARGS]{"a": 1}[TOOL_CALLS]mul[ARGS]{"b"', [("add", {"a": 1})]),
+    ],
+    ids=["parallel", "call-ids", "second-call-truncated"],
+)
+def test_mistral_calls_on_one_line(text, expected):
+    result = process_tool_calls(text, load_tool_module("mistral"), None)
+    calls = [call["function"] for call in result.calls]
+    assert [(c["name"], json.loads(c["arguments"])) for c in calls] == expected
+
+
+def test_mistral_arguments_must_be_an_object():
+    result = process_tool_calls(
+        "[TOOL_CALLS]add[ARGS][1, 2]", load_tool_module("mistral"), None
+    )
+    assert not result.calls and result.errors
